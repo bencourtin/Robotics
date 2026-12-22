@@ -88,14 +88,18 @@ def main():
     import warp as wp
     wp.config.quiet = True
     from torch.utils.tensorboard import SummaryWriter
-    from .gpu_env import CONFIGS, V1, CrabEnv
+    from .gpu_env import CONFIGS, V1
+    from .gpu_env import CrabEnv
     print("Preparando terrenos y simulación en la GPU...", flush=True)
+    if a.cfg == "jump":
+        from .jump_env import JUMP, JumpEnv
+        CONFIGS["jump"], CrabEnv = JUMP, JumpEnv
     cfg = CONFIGS[a.cfg]
     REW = cfg["rew"]
     env = CrabEnv(a.envs, seed=a.seed, cfg=cfg)
     env.t[:] = torch.randint(0, 900, (a.envs,), device="cuda")      # desincronizar los episodios
     env.dist[:] = env.cmd[:, :2].norm(dim=1) * env.t * 0.02          # (como si hubieran avanzado lo pedido)
-    pol = Policy(env.nobs, env.nact).cuda()
+    pol = Policy(env.nobs, env.nact, std=cfg.get("std", 0.25)).cuda()
     if a.load:
         ck = torch.load(a.load)
         pol.load_state_dict(rescale(ck["policy"], ck.get("cfg", V1), cfg))

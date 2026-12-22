@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import mujoco
+import mujoco_warp as mjw
 import numpy as np
 import torch
 import warp as wp
@@ -23,6 +24,8 @@ from .gait import LEGS
 from .gpu_bench import GpuSim
 from .gpu_walker import BatchWalker
 from .model import F_ALU, F_RUBBER, FOOT_R, LEG_R, TIBIA, build_xml, stand_ctrl, stand_height
+from .robots import CONFIGS as ROBOT_CONFIGS
+from .robots import ROBOTS
 from .servo import Servos, place_standing
 from .terrain_bank import LEVELS, RES, TRAIN, TRAIN3, Bank
 
@@ -46,6 +49,7 @@ V2B = {**V2, "rew": {**V2["rew"], "track": 1.5, "progress": 1.0, "jerk": -0.0008
 # Ronda 3: más variedad, mapa que se regenera durante el entrenamiento y hasta 0.30 m/s.
 V3 = {**V2B, "vmax": 0.30, "bank": "TRAIN3"}
 CONFIGS = dict(v1=V1, v2=V2, v2b=V2B, v3=V3)
+CONFIGS.update(ROBOT_CONFIGS)
 
 
 def gpu_model(bank, spheres=True, claws=False):
@@ -85,6 +89,30 @@ def gpu_model(bank, spheres=True, claws=False):
     return m
 
 
+class PositionSim:
+    """N copias de un robot con servos de POSICIÓN (actuadores nativos del MJCF): el mando es un ángulo.
+    Misma interfaz que GpuSim; qd_t y ff existen pero no se usan (el servo real no los recibe)."""
+
+    def __init__(self, m, d, nworld, nconmax=40, njmax=200):
+        self.m, self.n = m, nworld
+        self.mm = mjw.put_model(m)
+        self.dd = mjw.put_data(m, d, nworld=nworld, nconmax=nconmax, njmax=njmax)
+        self.q_t, self.qd_t, self.ff = (wp.zeros((nworld, m.nu), dtype=float) for _ in range(3))
+        self.graph = None
+        if wp.get_device().is_cuda:
+            with wp.ScopedCapture() as cap:
+                self._once()
+            self.graph = cap.graph
+
+    def _once(self):
+        wp.copy(self.dd.ctrl, self.q_t)
+        mjw.step(self.mm, self.dd)
+
+    def step(self, nsub):
+        for _ in range(nsub):
+            wp.capture_launch(self.graph) if self.graph else self._once()
+
+
 class CrabEnv:
     def __init__(self, n=2048, bank=None, seed=0, noise=0.005, curriculum=True, fixed=None, spheres=True, dev="cuda:0", claws=None, cfg=V1):
         """fixed=(niveles, columnas): asignación fija de parcelas (para evaluar)."""
@@ -93,29 +121,43 @@ class CrabEnv:
         self.cfg, self.rew = cfg, cfg["rew"]
         claws = cfg["claws"] if claws is None else claws
         torch.manual_seed(seed)
-        self.bank = bank or (Bank(TRAIN3, seed, hard=cfg["hard"], zrange=(-2.0, 2.0)) if cfg.get("bank") else Bank(TRAIN, seed, hard=cfg["hard"]))
-        m = gpu_model(self.bank, spheres, claws)
+        self.robot = rb = ROBOTS[cfg.get("robot", "v1")]
+        self.K = K = rb.K
+        self.bank = bank or (Bank(TRAIN3, seed, hard=cfg["hard"], zrange=(-2.0 * K, 2.0 * K), scale=K, flat=rb.flat) if cfg.get("bank") else Bank(TRAIN, seed, hard=cfg["hard"]))
+        m = rb.build(self.bank, claws) if rb.build else gpu_model(self.bank, spheres, claws)
         self.m, d = m, mujoco.MjData(m)
-        place_standing(m, d, xy=(0.0, 0.0), ground=1.0)
-        q_base, sv = stand_ctrl(), Servos(m)
+        if rb.build:                                  # cualquier robot con actuadores de posición
+            q_base = rb.home()
+            jq = m.jnt_qposadr[m.actuator_trnid[:, 0]]
+            d.qpos[:] = 0
+            d.qpos[2], d.qpos[3], d.qpos[jq] = 1.0 + rb.stand_z, 1.0, q_base
+            mujoco.mj_forward(m, d)
+        else:
+            place_standing(m, d, xy=(0.0, 0.0), ground=1.0)
+            q_base, sv = stand_ctrl(), Servos(m)
         if cfg["carry"]:
             from .terrain_walker import carry_targets
             q_base = carry_targets()
             arm = [i for i in sv.j_idx if i >= 18]
             d.qpos[[sv.qadr[list(sv.j_idx).index(i)] for i in arm]] = q_base[arm]
             mujoco.mj_forward(m, d)
-        self.sim = GpuSim(m, d, n)
+        self.sim = PositionSim(m, d, n) if rb.position_servo else GpuSim(m, d, n)
         dd, T = self.sim.dd, wp.to_torch
         self.qpos, self.qvel, self.sens = T(dd.qpos), T(dd.qvel), T(dd.sensordata)
         self.xmat, self.xpos, self.com = T(dd.xmat), T(dd.xpos), T(dd.subtree_com)
         self.bias, self.geom, self.frc, self.warm = T(dd.qfrc_bias), T(dd.geom_xpos), T(dd.actuator_force), T(dd.qacc_warmstart)
         self.q_t, self.qd_t, self.ff = T(self.sim.q_t), T(self.sim.qd_t), T(self.sim.ff)
-        self.qadr, self.vadr = (torch.tensor(a[:18], device=self.dev) for a in (sv.qadr, sv.vadr))
-        adr = lambda s: int(m.sensor_adr[mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_SENSOR, s)])
-        self.i_touch = torch.tensor([adr(f"{l}_touch") for l in LEGS], device=self.dev)
-        self.i_shin = torch.tensor([adr(f"{l}_shin") for l in LEGS], device=self.dev)
-        self.i_acc = adr("imu_acc")
-        self.foot_g = torch.tensor([mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_GEOM, f"{l}_foot") for l in LEGS], device=self.dev)
+        jid = [m.joint(a).id for a in rb.leg_act]
+        self.qadr, self.vadr = (torch.tensor(np.array(a), device=self.dev).long() for a in (m.jnt_qposadr[jid], m.jnt_dofadr[jid]))
+        self.act_id = torch.tensor([m.actuator(a).id for a in rb.leg_act], device=self.dev)
+        # Con servos de posición, la caída de torque con la velocidad se modela como amortiguación de la articulación.
+        self.damp = torch.tensor(m.dof_damping[m.jnt_dofadr[jid]] if rb.position_servo else np.zeros(18), dtype=torch.float32, device=self.dev)
+        self.sgn = torch.tensor(np.tile(rb.sign, 6), dtype=torch.float32, device=self.dev)      # articulación = sgn · controlador
+        adr = lambda s: int(m.sensor_adr[m.sensor(s).id])          # KeyError si no existe
+        self.i_touch = torch.tensor([adr(f"{l}_touch") for l in rb.legs], device=self.dev)
+        self.i_shin = torch.tensor([adr(f"{l}_shin" + ("f" if rb.build else "")) for l in rb.legs], device=self.dev)
+        self.i_acc = adr("accel" if rb.build else "imu_acc")
+        self.foot_g = torch.tensor([mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_GEOM, f"{l}_foot") for l in rb.legs], device=self.dev)
         R = d.xmat[1].reshape(3, 3)
         self.com0 = torch.tensor(R.T @ (d.subtree_com[1] - d.xpos[1]), dtype=torch.float32, device=self.dev)
         self.bias0 = torch.tensor(d.qfrc_bias, dtype=torch.float32, device=self.dev)
@@ -125,19 +167,22 @@ class CrabEnv:
         self.q_t[:] = torch.tensor(q_base, dtype=torch.float32, device=self.dev)
         self.H = torch.tensor(self.bank.H, device=self.dev)
         self.F = torch.tensor(self.bank.F, device=self.dev)
-        self.walker = BatchWalker(n, self.dev, search_max=cfg["search"])
-        self.grid = GRID.to(self.dev)
+        self.walker = BatchWalker(n, self.dev, search_max=cfg["search"], lift=0.04 * K, robot=rb)
+        self.grid = GRID.to(self.dev) * K
         z = lambda *s: torch.zeros(n, *s, device=self.dev)
         self.act, self.cmd, self.heading, self.t = z(24), z(3), z(), z().long()
         self.start, self.prev_acc, self.prev_feet, self.prev_on = z(2), z(3), z(6, 3), z(6).bool()
         self.dist = z()
+        self.lat = cfg.get("latency")
+        if self.lat:                                  # mandos recientes: [N, retardo, 18]
+            self.hist, self.delay = z(self.lat[1] + 1, 18), z().long()
         ncol = len(self.bank.kinds)
         if fixed is not None:
             self.level, self.col = (torch.as_tensor(a, device=self.dev).long() for a in fixed)
         else:
             self.level = torch.randint(0, 3, (n,), device=self.dev)
             self.col = torch.arange(n, device=self.dev) % ncol
-        self.ep_s = EP_S
+        self.ep_s, self.yaw_max = EP_S, 0.3     # rad/s para corregir el rumbo
         self.eval_cmd = None            # (velocidad) fija hacia +x para evaluar
         self.reset(torch.arange(n, device=self.dev))
         self.nact, self.nobs = 24, self.obs().shape[1]
@@ -147,8 +192,8 @@ class CrabEnv:
         """Altura bilineal del mapa verdadero en puntos [..., 2]."""
         xy = torch.nan_to_num(xy)       # un robot con simulación inestable (NaN) daba un índice inválido
         H = self.H
-        fx = ((xy[..., 0] - self.bank.x0) / RES).clamp(0, self.bank.nx - 1.001)
-        fy = ((xy[..., 1] - self.bank.y0) / RES).clamp(0, self.bank.ny - 1.001)
+        fx = ((xy[..., 0] - self.bank.x0) / self.bank.res).clamp(0, self.bank.nx - 1.001)
+        fy = ((xy[..., 1] - self.bank.y0) / self.bank.res).clamp(0, self.bank.ny - 1.001)
         j, i = fx.long(), fy.long()
         tx, ty = fx - j, fy - i
         return ((1 - tx) * (1 - ty) * H[i, j] + tx * (1 - ty) * H[i, j + 1]
@@ -156,7 +201,7 @@ class CrabEnv:
 
     def new_terrain(self, seed):
         """Regenera TODAS las parcelas (mismos tipos y niveles, formas nuevas) y reinicia a los robots."""
-        b = Bank(self.bank.kinds, seed, hard=self.cfg["hard"], zrange=self.bank.zrange)
+        b = Bank(self.bank.kinds, seed, hard=self.cfg["hard"], zrange=self.bank.zrange, scale=self.K, flat=self.robot.flat)
         h = self.sim.mm.hfield_data
         h.assign(b.normalized().reshape(h.shape))
         self.bank = b
@@ -166,8 +211,8 @@ class CrabEnv:
 
     def in_trench(self, xy):
         xy = torch.nan_to_num(xy)
-        j = ((xy[..., 0] - self.bank.x0) / RES).round().long().clamp(0, self.bank.nx - 1)
-        i = ((xy[..., 1] - self.bank.y0) / RES).round().long().clamp(0, self.bank.ny - 1)
+        j = ((xy[..., 0] - self.bank.x0) / self.bank.res).round().long().clamp(0, self.bank.nx - 1)
+        i = ((xy[..., 1] - self.bank.y0) / self.bank.res).round().long().clamp(0, self.bank.ny - 1)
         return self.F[i, j]
 
     # ------------------------------------------------------------------ reinicio
@@ -177,9 +222,9 @@ class CrabEnv:
             return
         r = lambda *s: torch.rand(k, *s, device=self.dev)
         cx, cy = self.bank.center(self.level[ids].cpu().numpy(), self.col[ids].cpu().numpy())
-        xy = torch.tensor(np.stack([cx, cy], 1), dtype=torch.float32, device=self.dev) + (r(2) - 0.5) * 0.1
+        xy = torch.tensor(np.stack([cx, cy], 1), dtype=torch.float32, device=self.dev) + (r(2) - 0.5) * 0.1 * self.K
         yaw = (r() * 2 - 1) * np.pi
-        sp = 0.05 + (self.cfg.get("vmax", 0.20) - 0.05) * r()
+        sp = (0.05 + (self.cfg.get("vmax", 0.20) - 0.05) * r()) * self.K
         ang = torch.where(r() < 0.6, 0.0, (r() * 2 - 1) * np.pi)          # 60 % de frente; resto, cualquier lado
         if self.eval_cmd is not None:
             sp, ang = torch.full_like(sp, self.eval_cmd), torch.zeros_like(ang)
@@ -187,7 +232,7 @@ class CrabEnv:
         self.heading[ids] = yaw
         q = self.q0.repeat(k, 1)
         q[:, :2] = xy
-        q[:, 2] = self.height(xy) + stand_height() + 0.002
+        q[:, 2] = self.height(xy) + self.robot.stand_z + 0.002 * self.K
         q[:, 3:7] = torch.stack([torch.cos(yaw / 2), 0 * yaw, 0 * yaw, torch.sin(yaw / 2)], 1)
         self.qpos[ids], self.qvel[ids], self.warm[ids] = q, 0.0, 0.0
         # Las cantidades derivadas (matrices, sensores) son del estado viejo hasta el próximo paso:
@@ -207,7 +252,10 @@ class CrabEnv:
         self.act[ids], self.t[ids], self.dist[ids] = 0.0, 0, 0.0
         self.start[ids] = xy
         self.prev_acc[ids] = s_[:, self.i_acc:self.i_acc + 3]
-        p = self.walker.kin.fk(q[:, self.qadr].reshape(k, 6, 3))
+        p = self.walker.kin.fk((q[:, self.qadr] * self.sgn).reshape(k, 6, 3))
+        if self.lat:
+            self.hist[ids] = q[:, self.qadr][:, None]
+            self.delay[ids] = torch.randint(self.lat[0], self.lat[1] + 1, (k,), device=self.dev)
         g = self.geom[ids]
         g[:, self.foot_g] = q[:, None, :3] + torch.einsum("nij,nkj->nki", R, p)
         self.geom[ids] = g
@@ -221,13 +269,14 @@ class CrabEnv:
         yaw = torch.atan2(R[:, 1, 0], R[:, 0, 0])
         e = (self.heading - yaw + np.pi) % (2 * np.pi) - np.pi
         c = self.cmd.clone()
-        c[:, 2] = e.clamp(-0.3, 0.3)
+        c[:, 2] = e.clamp(-self.yaw_max, self.yaw_max)
         return c
 
     def obs(self):
         R, w = self._R(), self.walker
         c = self._yaw_cmd(R)
-        q = self.qpos[:, self.qadr]
+        q = self.qpos[:, self.qadr] * self.sgn
+        K = self.K
         vb = torch.einsum("nji,nj->ni", R, self.qvel[:, :3])
         # Alturas alrededor del próximo apoyo nominal de cada pata, relativas al torso.
         ts = (w.beta * 0.4 / (1 - w.beta))[:, None, None]
@@ -236,15 +285,15 @@ class CrabEnv:
         cy, sy = torch.cos(yaw)[:, None, None], torch.sin(yaw)[:, None, None]
         P = tgt[:, :, None, :2] + self.grid                                  # [N, 6, 25, 2]
         xy = torch.stack([cy * P[..., 0] - sy * P[..., 1], sy * P[..., 0] + cy * P[..., 1]], -1) + self.qpos[:, None, None, :2]
-        hs = self.height(xy) - self.qpos[:, 2, None, None] + 0.21
+        hs = self.height(xy) - self.qpos[:, 2, None, None] + self.robot.stand_z
         if self.noise > 0:
-            hs = hs + self.noise * torch.randn_like(hs)
+            hs = hs + self.noise * K * torch.randn_like(hs)
         ph = 2 * np.pi * w.phi
         touch = self.sens[:, self.i_touch]
         return torch.cat([
-            -R[:, 2], self.qvel[:, 3:6] * 0.5, vb * 4, c * 5, q, self.qvel[:, self.vadr] * 0.1,
+            -R[:, 2], self.qvel[:, 3:6] * 0.5, vb * 4 / K, c * torch.tensor([5 / K, 5 / K, 5.0], device=self.dev), q, self.qvel[:, self.vadr] * self.sgn * 0.1,
             torch.sin(ph), torch.cos(ph), w.in_swing.float(), w.beta[:, None], (touch / self.w_foot).clamp(0, 4) * 0.5,
-            (w.foot - w.p_nom).reshape(self.n, 18) * 8, self.act, (hs * 8).clamp(-3, 3).reshape(self.n, 150)], 1)
+            (w.foot - w.p_nom).reshape(self.n, 18) * 8 / K, self.act, (hs * 8 / K).clamp(-3, 3).reshape(self.n, 150)], 1)
 
     # ------------------------------------------------------------------ paso (50 Hz)
     def step(self, a):
@@ -261,22 +310,28 @@ class CrabEnv:
             com = torch.einsum("nji,nj->ni", R, self.com[:, 1] - self.xpos[:, 1])
             q, qd, ff = self.walker.control(
                 self._yaw_cmd(R), self.sens[:, self.i_touch], R, com,
-                self.qpos[:, self.qadr].reshape(self.n, 6, 3), self.bias[:, self.vadr].reshape(self.n, 6, 3),
-                d_land=u[..., :2] * self.cfg["land"], d_lift=(u[..., 2] * self.cfg["lift"]).clamp(min=-0.02), d_foot=d_foot)
-            self.q_t[:, :18], self.qd_t[:, :18], self.ff[:, :18] = q, qd, ff
+                (self.qpos[:, self.qadr] * self.sgn).reshape(self.n, 6, 3), (self.bias[:, self.vadr] * self.sgn).reshape(self.n, 6, 3),
+                d_land=u[..., :2] * self.cfg["land"], d_lift=(u[..., 2] * self.cfg["lift"]).clamp(min=-0.02 * self.K), d_foot=d_foot)
+            q = q * self.sgn
+            if self.lat:                               # el servo obedece un mando de hace 10-40 ms
+                self.hist = torch.cat([q[:, None], self.hist[:, :-1]], 1)
+                q = self.hist[torch.arange(self.n, device=self.dev), self.delay]
+            self.q_t[:, self.act_id], self.qd_t[:, self.act_id], self.ff[:, self.act_id] = q, qd * self.sgn, ff * self.sgn
             if self.dev != "cpu":
                 wp.synchronize()
-            self.sim.step(5)
+            self.sim.step(self.robot.substeps)
             if self.dev != "cpu":
                 wp.synchronize()
             acc = self.sens[:, self.i_acc:self.i_acc + 3]
             touch, feet = self.sens[:, self.i_touch], self.geom[:, self.foot_g]
-            on = touch > 3.0
+            on = touch > self.robot.touch_n
             jerk += (acc - self.prev_acc).norm(dim=1) / 0.01 / 2
             slip += ((feet - self.prev_feet)[..., :2].norm(dim=-1) * (on & self.prev_on)).sum(1) / 0.01 / 2
             impact += ((touch / self.w_foot - 2.5).clamp(min=0) * (on & ~self.prev_on)).sum(1)
-            power += (self.frc[:, :18] * self.qvel[:, self.vadr]).abs().sum(1) / 2
+            qv = self.qvel[:, self.vadr]        # trabajo a la SALIDA: sin lo que se pierde dentro del motor
+            power += ((self.frc[:, self.act_id] - self.damp * qv) * qv).abs().sum(1) / 2
             self.prev_acc, self.prev_feet, self.prev_on = acc.clone(), feet.clone(), on
+        K = self.K
         R = self._R()
         c = self._yaw_cmd(R)
         vb = torch.einsum("nji,nj->ni", R, self.qvel[:, :3])
@@ -285,22 +340,22 @@ class CrabEnv:
         self.dist += prog * 0.02
         ground = self.height(self.qpos[:, :2])
         bad = ~torch.isfinite(self.qpos).all(1)
-        fell = (R[:, 2, 2] < 0.6) | (self.qpos[:, 2] < ground + 0.07) | bad
+        fell = (R[:, 2, 2] < 0.6) | (self.qpos[:, 2] < ground + self.robot.fall_z) | bad
         trench = (self.in_trench(feet[..., :2]) & on).sum(1).float()
         shin = (self.sens[:, self.i_shin] > 1.0).sum(1).float()
         terms = dict(
-            track=torch.exp(-((vb[:, :2] - self.cmd[:, :2]) ** 2).sum(1) / 0.004),
+            track=torch.exp(-((vb[:, :2] - self.cmd[:, :2]) ** 2).sum(1) / (0.004 * K**2)),
             yaw=torch.exp(-(self.qvel[:, 5] - c[:, 2]) ** 2 / 0.05),
             progress=(prog / sp).clamp(-1, 1), act_rate=((a - self.act) ** 2).sum(1), act=(a ** 2).sum(1),
-            jerk=jerk.clamp(max=600), ang=(self.qvel[:, 3:5] ** 2).sum(1).clamp(max=10), vz=(self.qvel[:, 2] ** 2).clamp(max=1),
-            impact=impact.clamp(max=10), slip=slip.clamp(max=1), power=power.clamp(max=100), trench=trench, shin=shin,
+            jerk=jerk.clamp(max=600), ang=(self.qvel[:, 3:5] ** 2).sum(1).clamp(max=10), vz=((self.qvel[:, 2] / K) ** 2).clamp(max=1),
+            impact=impact.clamp(max=10), slip=(slip / K).clamp(max=1), power=(power * self.robot.power_k).clamp(max=100), trench=trench, shin=shin,
             fall=fell.float())
         terms = {k: torch.nan_to_num(v, 0.0, 0.0, 0.0) for k, v in terms.items()}
         rew = torch.nan_to_num(sum(self.rew[k] * v for k, v in terms.items()))
         self.act = a.clone()
         self.t += 1
         # Salir del mapa no es una caída: se da por terminado el episodio.
-        out = (self.qpos[:, 0].abs() > -self.bank.x0 - 0.6) | (self.qpos[:, 1].abs() > -self.bank.y0 - 0.6)
+        out = (self.qpos[:, 0].abs() > -self.bank.x0 - 0.6 * K) | (self.qpos[:, 1].abs() > -self.bank.y0 - 0.6 * K)
         timeout = (self.t >= int(self.ep_s / 0.02)) | out
         done = fell | timeout
         ratio = self.dist / (sp * self.t * 0.02)                       # fracción del recorrido pedido

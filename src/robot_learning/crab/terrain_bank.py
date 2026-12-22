@@ -53,7 +53,7 @@ def _rough(rng, n, amp):
     return amp * N / np.abs(N).max()
 
 
-def _tile(kind, lv, rng):
+def _tile(kind, lv, rng, FLAT=FLAT):
     """(alturas, zanjas) de una parcela; lv en [0, 1]."""
     n = int(round(TILE / RES))
     c = (np.arange(n) + 0.5) * RES - TILE / 2
@@ -153,7 +153,7 @@ def _tile(kind, lv, rng):
             d += w + rng.uniform(0.2, 0.7)
     elif kind == "compuesto":                            # dos terrenos simples sumados, algo más suaves
         a, b = rng.choice(SIMPLE, 2, replace=False)
-        (Ha, Fa), (Hb, Fb) = _tile(a, 0.7 * lv, rng), _tile(b, 0.7 * lv, rng)
+        (Ha, Fa), (Hb, Fb) = _tile(a, 0.7 * lv, rng, FLAT), _tile(b, 0.7 * lv, rng, FLAT)
         H, F = Ha + Hb, Fa | Fb
     # --------------------------------------------------- tipos RESERVADOS para el examen
     elif kind == "ondas":
@@ -181,23 +181,25 @@ def _tile(kind, lv, rng):
 class Bank:
     """Mapa [filas=nivel (x), columnas=tipo (y)]. Las alturas están en el mundo, en metros."""
 
-    def __init__(self, kinds=TRAIN, seed=0, variants=1, levels=range(LEVELS), hard=1.0, zrange=None):
+    def __init__(self, kinds=TRAIN, seed=0, variants=1, levels=range(LEVELS), hard=1.0, zrange=None, scale=1.0, flat=FLAT):
         """hard: dificultad del nivel 9 (1.0 = ronda 1: zanja 12 cm, escalón 11 cm; 1.6: 17 y 16 cm)."""
+        self.flat = flat                # semilado de la plataforma de salida (m, antes de escalar)
+        self.scale, self.res, self.tile = scale, RES * scale, TILE * scale   # robot más chico, terreno más chico
         self.zrange = zrange            # (mín, máx) fijo: permite cambiar el mapa sin rehacer el modelo
         self.kinds = [k for k in kinds for _ in range(variants)]
         rng = np.random.default_rng(seed)
         rows = []
         for l in levels:
-            t = [_tile(k, hard * l / (LEVELS - 1), rng) for k in self.kinds]
+            t = [_tile(k, hard * l / (LEVELS - 1), rng, flat) for k in self.kinds]
             rows.append((np.concatenate([a for a, _ in t], 0), np.concatenate([b for _, b in t], 0)))
-        self.H = np.concatenate([a for a, _ in rows], 1).astype(np.float32)      # [y, x]
+        self.H = np.concatenate([a for a, _ in rows], 1).astype(np.float32) * np.float32(scale)      # [y, x]
         self.F = np.concatenate([b for _, b in rows], 1)
         self.ny, self.nx = self.H.shape
-        self.x0, self.y0 = -(self.nx - 1) * RES / 2, -(self.ny - 1) * RES / 2
+        self.x0, self.y0 = -(self.nx - 1) * self.res / 2, -(self.ny - 1) * self.res / 2
 
     def center(self, level, col):
         """Centro (x, y) de una parcela."""
-        return self.x0 + (np.asarray(level) + 0.5) * TILE - RES / 2, self.y0 + (np.asarray(col) + 0.5) * TILE - RES / 2
+        return self.x0 + (np.asarray(level) + 0.5) * self.tile - self.res / 2, self.y0 + (np.asarray(col) + 0.5) * self.tile - self.res / 2
 
     def install(self, m, name="terrain"):
         """Carga las alturas en un MjModel ya compilado (texto XML con millones de números, no)."""

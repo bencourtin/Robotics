@@ -20,34 +20,33 @@ import torch
 from .classic import (BETA_RATE, CMD_ACCEL, CTRL_DT, K_HEIGHT, K_PHASE, KI_LEVEL, PHASE_RATE_MAX,
                       SEARCH_MAX, SEARCH_SPEED, SSM_LIFT, TOUCH_N)
 from .gait import DOWN, GAITS, LEGS, MAX_STRIDE, ORDER, SWING_TIME, UP
-from .kinematics import leg_base
-from .model import COXA, FEMUR, LEG_LIMITS, STAND, TIBIA, stand_ctrl
+from .robots import V1BODY
 
 
 # ------------------------------------------------------------------ cinemática por lotes
 class LegKin:
     """FK / IK / jacobiano de las 6 patas a la vez (mismas fórmulas que kinematics.py)."""
 
-    def __init__(self, dev):
-        base, yaw = zip(*(leg_base(n) for n in LEGS))
-        self.base = torch.tensor([list(b) for b in base], dtype=torch.float32, device=dev)   # [6, 3]
-        yaw = torch.tensor(yaw, dtype=torch.float32, device=dev)
+    def __init__(self, dev, robot=V1BODY):
+        t = lambda a: torch.tensor(a, dtype=torch.float32, device=dev)
+        self.links, self.rule = robot.links, robot.knee_rule
+        self.base, yaw = t(robot.base), t(robot.yaw)         # [6, 3], [6]
         self.c, self.s = torch.cos(yaw), torch.sin(yaw)
-        lim = [LEG_LIMITS[j] for j in ("hip", "knee1", "knee2")]
-        self.lo = torch.tensor([l[0] for l in lim], device=dev)
-        self.hi = torch.tensor([l[1] for l in lim], device=dev)
+        self.lo, self.hi = t(robot.lo), t(robot.hi)          # [6, 3]
 
     def _to_torso(self, v):              # rota del marco de la pata al del torso
         x, y = v[..., 0], v[..., 1]
         return torch.stack([self.c * x - self.s * y, self.s * x + self.c * y, v[..., 2]], -1)
 
     def fk(self, q):                     # q [..., 6, 3] -> pie [..., 6, 3]
+        COXA, FEMUR, TIBIA = self.links
         q1, q2, q23 = q[..., 0], q[..., 1], q[..., 1] + q[..., 2]
         r = COXA + FEMUR * torch.cos(q2) + TIBIA * torch.cos(q23)
         h = FEMUR * torch.sin(q2) + TIBIA * torch.sin(q23)
         return self.base + self._to_torso(torch.stack([r * torch.cos(q1), r * torch.sin(q1), -h], -1))
 
     def ik(self, p):                     # p [..., 6, 3] -> (q recortado, ¿ok?)
+        COXA, FEMUR, TIBIA = self.links
         d = p - self.base
         x, y = self.c * d[..., 0] + self.s * d[..., 1], -self.s * d[..., 0] + self.c * d[..., 1]
         q1 = torch.atan2(y, x)
@@ -57,10 +56,14 @@ class LegKin:
         a = torch.atan2(h, r) - torch.atan2(TIBIA * torch.sin(b), FEMUR + TIBIA * torch.cos(b))
         q = torch.stack([q1, a, b], -1)
         qc = torch.minimum(torch.maximum(q, self.lo), self.hi)
+        if self.rule:                        # con la rodilla muy plegada, el fémur no puede estar bajo
+            f = torch.where(qc[..., 2] > self.rule[0], qc[..., 1].clamp(max=self.rule[1]), qc[..., 1])
+            qc = torch.stack([qc[..., 0], f, qc[..., 2]], -1)
         return qc, (cb.abs() <= 1) & ((q - qc).abs().amax(-1) < 1e-6)
 
     def jt_force(self, q, F):
         """Jᵀ·F con el jacobiano analítico (columnas = d pie / d ángulo)."""
+        COXA, FEMUR, TIBIA = self.links
         q1, q2, q23 = q[..., 0], q[..., 1], q[..., 1] + q[..., 2]
         c1, s1 = torch.cos(q1), torch.sin(q1)
         r2, h2 = -FEMUR * torch.sin(q2), FEMUR * torch.cos(q2)      # derivadas de r y h por eslabón
@@ -97,15 +100,16 @@ def support_margin(com, P, mask):
 class BatchWalker:
     """N copias del clásico con cambio de marcha automático. Se llama a 100 Hz."""
 
-    def __init__(self, n, dev="cuda:0", lift=0.04, search_max=SEARCH_MAX):
+    def __init__(self, n, dev="cuda:0", lift=0.04, search_max=SEARCH_MAX, robot=V1BODY):
+        K = robot.K
+        self.robot, self.stride, self.search_v, self.ssm = robot, MAX_STRIDE * K, SEARCH_SPEED * K, SSM_LIFT * K
         self.n, self.dev, self.lift, self.search_max = n, dev, lift, search_max
-        self.kin = LegKin(dev)
+        self.kin = LegKin(dev, robot)
         t = lambda a: torch.tensor(a, dtype=torch.float32, device=dev)
         self.off = t([[float(GAITS[g].offsets[l]) for l in LEGS] for g in ORDER])   # [marcha, pata]
         self.betas = t([GAITS[g].beta for g in ORDER])
-        self.vmax = [GAITS[g].max_speed for g in ORDER]
-        self.p0 = self.kin.fk(t([STAND] * 6))
-        self.q_stand = t(stand_ctrl())
+        self.vmax = [GAITS[g].max_speed * K for g in ORDER]
+        self.p0 = self.kin.fk(t([robot.stand] * 6))
         z = lambda *s, **k: torch.zeros(n, *s, device=dev, **k)
         self.cmd, self.phi, self.phi_ref, self.beta = z(3), z(6), z(), z()
         self.gait = z(dtype=torch.long)
@@ -122,7 +126,7 @@ class BatchWalker:
         self.phi[ids] = self.off[0]
         self.phi_ref[ids] = 0.0
         self.cmd[ids] = 0.0
-        shift = com_body.clone()
+        shift = com_body * self.robot.com_shift
         shift[:, 2] = 0
         self.p_nom[ids] = self.p0 + shift[:, None]
         self.foot[ids] = self.p_nom[ids]
@@ -157,7 +161,7 @@ class BatchWalker:
         self.beta += (self.betas[g] - self.beta).clamp(-BETA_RATE * dt, BETA_RATE * dt)
         T = SWING_TIME / (1 - self.beta)
         ts = self.beta * T
-        cmd *= (MAX_STRIDE / (speed * ts).clamp_min(1e-9)).clamp(max=1.0)[:, None]
+        cmd *= (self.stride / (speed * ts).clamp_min(1e-9)).clamp(max=1.0)[:, None]
 
         # Osciladores de fase. Se guardan envueltos en [0, 1): en float32 una fase que crece sin
         # límite perdería precisión (y la retención "justo antes del despegue" dejaría de funcionar).
@@ -168,7 +172,7 @@ class BatchWalker:
         sw_frac = 1 - self.beta
         v_nom = self._body_v(self.p_nom, cmd)
         v_foot = -self._body_v(self.foot, cmd)
-        loaded = touch > TOUCH_N
+        loaded = touch > self.robot.touch_n
         land = self.p_nom + v_nom * ts[:, None, None] / 2
         if d_land is not None:
             land = torch.cat([land[..., :2] + d_land, land[..., 2:]], -1)
@@ -180,7 +184,7 @@ class BatchWalker:
             # Permiso de despegue: los pies que quedarían apoyados deben sostener el CoM con margen.
             sup = ~self.in_swing | self.touched
             sup = sup & (torch.arange(6, device=self.dev) != k)
-            hold = swing & ~self.in_swing[:, k] & (support_margin(com_body[:, :2], self.foot[..., :2], sup) < SSM_LIFT)
+            hold = swing & ~self.in_swing[:, k] & (support_margin(com_body[:, :2], self.foot[..., :2], sup) < self.ssm)
             frac = w(hold, 1 - 1e-6, frac)
             self.phi[:, k] = frac
             swing = swing & ~hold
@@ -195,13 +199,17 @@ class BatchWalker:
             fly = (1 - h01) * ps + h01 * pe + ((s**3 - 2 * s**2 + s) + (s**3 - s**2)) * vs
             fly = torch.cat([fly[:, :2], ps[:, 2:] + (pe[:, 2:] - ps[:, 2:]) * h01
                              + (lift[:, k] * 0.5 * (1 - torch.cos(2 * math.pi * sig)))[:, None]], -1)
+            if self.robot.swing_out:
+                rad = self.p_nom[:, k, :2] - self.kin.base[k, :2]
+                rad = rad / rad.norm(dim=-1, keepdim=True)
+                fly[:, :2] += rad * (self.robot.swing_out * lift[:, k] * 0.5 * (1 - torch.cos(2 * math.pi * sig))).clamp(0, 0.05)[:, None]
             stance_p = foot + v_foot[:, k] * dt
             # Apoyo: contacto tardío -> buscar suelo; pie sin carga -> bajar despacio.
             landing = ~swing & self.in_swing[:, k]
             on, low = loaded[:, k], stance_p[:, 2] < self.p_nom[:, k, 2] - self.search_max
             search = w(landing, ~touched & ~on, self.search[:, k])
             stop = search & (on | low)
-            down = w(search & ~stop, SEARCH_SPEED, w(~search & ~on & ~low, 0.3 * SEARCH_SPEED, 0.0))
+            down = w(search & ~stop, self.search_v, w(~search & ~on & ~low, 0.3 * self.search_v, 0.0))
             stance_p[:, 2] -= w(swing, 0.0, down) * dt
             flying = swing & ~touched
             self.foot[:, k] = w(flying[:, None], fly, stance_p)
@@ -216,7 +224,7 @@ class BatchWalker:
         self.foot[..., 2] += dz[:, None]
         self.start[..., 2] += dz[:, None]
         gb = -R[:, 2]                                   # gravedad en el marco del torso
-        self.tilt = (self.tilt + KI_LEVEL * gb[:, :2] * dt).clamp(-0.2, 0.2)
+        self.tilt = (self.tilt + KI_LEVEL * gb[:, :2] * dt).clamp(-self.robot.tilt_max, self.robot.tilt_max)
 
         p = self.foot.clone()
         if d_foot is not None:

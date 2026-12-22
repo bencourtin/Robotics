@@ -152,3 +152,14 @@ bloques girados, mesetas, escalera y zanjas variables, rampas combinadas y compu
 **regenerado cada ~6 M de pasos** para que no se pueda memorizar, y velocidades de 0.05 a 0.30 m/s. Los
 cinco tipos del examen siguen fuera, y se evitaron parientes directos (zanjas giradas, vallas finas,
 rejillas). Pregunta a responder: ¿sube el 56 % en los tipos nunca vistos del examen difícil?
+
+### Resultado de `residual3`: la variedad era lo que faltaba
+
+| Examen | Clásico | residual1 | residual2b | residual3 |
+|---|---|---|---|---|
+| Difícil, conocidos | 51 % | 73 % | 86 % | **92 %** |
+| Difícil, nunca vistos | 30 % | 55 % | 56 % | **68 %** |
+| Normal, nunca vistos | 46 % | 73 % | 69 % | **81 %** |
+| Potencia en los éxitos (difícil, conocidos) | 6.9 W | 10.5 W | 13.7 W | 18.6 W |
+
+Pendiente: el gasto creció en cada ronda.
