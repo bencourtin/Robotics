@@ -308,6 +308,9 @@ Gráfico: `runs/clasico_auto_perfil.png`.
      PD bajo carga (3 patas sosteniendo 81 N).
    - Solución realista: **feedforward de carga** con la fuerza medida → 98–100 % en las tres.
 
+> **Histórico.** Desde aquí se describe el primer RL (piloto en CPU, con un modelo anterior del robot).
+> Ese código se retiró; está en el commit `5ed07b9`. El RL actual está en `crab_rl_gpu.md`.
+
 ## 2. El entorno de locomoción
 
 Enfoque estilo *legged_gym*: en cada episodio se sortea un **comando** `(vx, vy, wz)`
