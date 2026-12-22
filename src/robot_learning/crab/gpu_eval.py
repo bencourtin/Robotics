@@ -16,7 +16,7 @@ import torch
 def evaluate(bank="train", policy=None, reps=10, seed=1000, speed=0.10, claws=False, hard=1.0):
     import warp as wp
     wp.config.quiet = True
-    from .gpu_env import EP_S, V1, CrabEnv
+    from .gpu_env import V1, CrabEnv
     from .gpu_ppo import Policy
     from .terrain_bank import HELDOUT, LEVELS, TRAIN, Bank
     kinds = list(dict.fromkeys(TRAIN)) if bank == "train" else HELDOUT
@@ -24,7 +24,7 @@ def evaluate(bank="train", policy=None, reps=10, seed=1000, speed=0.10, claws=Fa
     B = Bank(kinds, seed, hard=hard)
     L, C, _ = np.meshgrid(np.arange(LEVELS), np.arange(len(kinds)), np.arange(reps), indexing="ij")
     env = CrabEnv(L.size, B, seed=seed, curriculum=False, fixed=(L.ravel(), C.ravel()), claws=claws, cfg=ck.get("cfg", V1))
-    env.eval_cmd = speed
+    env.eval_cmd, env.ep_s = speed, 2.0 / speed      # siempre 2 m: no sale de su parcela
     env.reset(torch.arange(env.n, device="cuda"))
     pol = None
     if policy:
@@ -34,7 +34,7 @@ def evaluate(bank="train", policy=None, reps=10, seed=1000, speed=0.10, claws=Fa
     ok = torch.zeros_like(alive)
     acc = {k: torch.zeros(env.n, device="cuda") for k in ("jerk", "impact", "slip", "power", "trench", "steps", "adv")}
     o = env.obs()
-    for _ in range(int(EP_S / 0.02)):
+    for _ in range(int(round(env.ep_s / 0.02))):
         a = pol.act(o) if pol else torch.zeros(env.n, 24, device="cuda")
         o, _, done, i = env.step(a)
         for k in ("jerk", "impact", "slip", "power", "trench"):
@@ -58,10 +58,11 @@ def main():
     ap.add_argument("--reps", type=int, default=10)
     ap.add_argument("--pinzas", action="store_true", help="las pinzas chocan con el terreno")
     ap.add_argument("--hard", type=float, default=1.0, help="1.6 = examen difícil (zanjas de 17 cm, escalones de 16)")
+    ap.add_argument("--vel", type=float, default=0.10)
     ap.add_argument("--out", default=None)
     a = ap.parse_args()
-    r = evaluate(a.bank, a.policy, a.reps, claws=a.pinzas, hard=a.hard)
-    print(f"{'política ' + a.policy if a.policy else 'CLÁSICO (línea base)'} | tipos: {a.bank}, dificultad {a.hard}{' | pinzas chocan' if a.pinzas else ''}")
+    r = evaluate(a.bank, a.policy, a.reps, claws=a.pinzas, hard=a.hard, speed=a.vel)
+    print(f"{'política ' + a.policy if a.policy else 'CLÁSICO (línea base)'} | tipos: {a.bank}, dificultad {a.hard}, {a.vel} m/s{' | pinzas chocan' if a.pinzas else ''}")
     print(f"{'% de éxito por nivel':<20}" + "".join(f"{l:>5}" for l in range(10)) + "   media")
     for c, k in enumerate(r["kinds"]):
         s = [row[c] for row in r["success"]]

@@ -24,7 +24,7 @@ from .gpu_bench import GpuSim
 from .gpu_walker import BatchWalker
 from .model import F_ALU, F_RUBBER, FOOT_R, LEG_R, TIBIA, build_xml, stand_ctrl, stand_height
 from .servo import Servos, place_standing
-from .terrain_bank import LEVELS, RES, TRAIN, Bank
+from .terrain_bank import LEVELS, RES, TRAIN, TRAIN3, Bank
 
 EP_S = 20.0                     # s por episodio
 GRID = torch.stack(torch.meshgrid(torch.arange(-2, 3), torch.arange(-2, 3), indexing="ij"), -1).reshape(-1, 2) * 0.04
@@ -38,7 +38,14 @@ REW = dict(track=1.0, yaw=0.3, progress=0.6, act_rate=-0.04, act=-0.01, jerk=-0.
 V1 = dict(land=0.07, lift=0.08, dz=0.03, search=0.04, carry=False, claws=False, hard=1.0, rew=REW)
 V2 = dict(land=0.11, lift=0.14, dz=0.07, search=0.09, carry=True, claws=True, hard=1.6,
           rew={**REW, "jerk": -0.0025, "power": -0.008, "impact": -0.06})
-CONFIGS = dict(v1=V1, v2=V2)
+# v2 tenía un incentivo perverso: con el ruido de exploración (triplica las sacudidas) caminar daba
+# -0.47 por paso, quedarse quieto +0.31, y caer solo costaba -25 una vez: en terreno difícil convenía
+# caerse. Regla: con ruido incluido, caminar > quieto > caer. (Medido en v2b: +0.86, +0.42, -60.)
+V2B = {**V2, "rew": {**V2["rew"], "track": 1.5, "progress": 1.0, "jerk": -0.0008, "power": -0.005,
+                     "impact": -0.03, "fall": -60.0}}
+# Ronda 3: más variedad, mapa que se regenera durante el entrenamiento y hasta 0.30 m/s.
+V3 = {**V2B, "vmax": 0.30, "bank": "TRAIN3"}
+CONFIGS = dict(v1=V1, v2=V2, v2b=V2B, v3=V3)
 
 
 def gpu_model(bank, spheres=True, claws=False):
@@ -86,7 +93,7 @@ class CrabEnv:
         self.cfg, self.rew = cfg, cfg["rew"]
         claws = cfg["claws"] if claws is None else claws
         torch.manual_seed(seed)
-        self.bank = bank or Bank(TRAIN, seed, hard=cfg["hard"])
+        self.bank = bank or (Bank(TRAIN3, seed, hard=cfg["hard"], zrange=(-2.0, 2.0)) if cfg.get("bank") else Bank(TRAIN, seed, hard=cfg["hard"]))
         m = gpu_model(self.bank, spheres, claws)
         self.m, d = m, mujoco.MjData(m)
         place_standing(m, d, xy=(0.0, 0.0), ground=1.0)
@@ -130,6 +137,7 @@ class CrabEnv:
         else:
             self.level = torch.randint(0, 3, (n,), device=self.dev)
             self.col = torch.arange(n, device=self.dev) % ncol
+        self.ep_s = EP_S
         self.eval_cmd = None            # (velocidad) fija hacia +x para evaluar
         self.reset(torch.arange(n, device=self.dev))
         self.nact, self.nobs = 24, self.obs().shape[1]
@@ -146,6 +154,16 @@ class CrabEnv:
         return ((1 - tx) * (1 - ty) * H[i, j] + tx * (1 - ty) * H[i, j + 1]
                 + (1 - tx) * ty * H[i + 1, j] + tx * ty * H[i + 1, j + 1])
 
+    def new_terrain(self, seed):
+        """Regenera TODAS las parcelas (mismos tipos y niveles, formas nuevas) y reinicia a los robots."""
+        b = Bank(self.bank.kinds, seed, hard=self.cfg["hard"], zrange=self.bank.zrange)
+        h = self.sim.mm.hfield_data
+        h.assign(b.normalized().reshape(h.shape))
+        self.bank = b
+        self.H.copy_(torch.as_tensor(b.H, device=self.dev))
+        self.F.copy_(torch.as_tensor(b.F, device=self.dev))
+        self.reset(torch.arange(self.n, device=self.dev))
+
     def in_trench(self, xy):
         xy = torch.nan_to_num(xy)
         j = ((xy[..., 0] - self.bank.x0) / RES).round().long().clamp(0, self.bank.nx - 1)
@@ -161,7 +179,7 @@ class CrabEnv:
         cx, cy = self.bank.center(self.level[ids].cpu().numpy(), self.col[ids].cpu().numpy())
         xy = torch.tensor(np.stack([cx, cy], 1), dtype=torch.float32, device=self.dev) + (r(2) - 0.5) * 0.1
         yaw = (r() * 2 - 1) * np.pi
-        sp = 0.05 + 0.15 * r()
+        sp = 0.05 + (self.cfg.get("vmax", 0.20) - 0.05) * r()
         ang = torch.where(r() < 0.6, 0.0, (r() * 2 - 1) * np.pi)          # 60 % de frente; resto, cualquier lado
         if self.eval_cmd is not None:
             sp, ang = torch.full_like(sp, self.eval_cmd), torch.zeros_like(ang)
@@ -281,7 +299,9 @@ class CrabEnv:
         rew = torch.nan_to_num(sum(self.rew[k] * v for k, v in terms.items()))
         self.act = a.clone()
         self.t += 1
-        timeout = self.t >= int(EP_S / 0.02)
+        # Salir del mapa no es una caída: se da por terminado el episodio.
+        out = (self.qpos[:, 0].abs() > -self.bank.x0 - 0.6) | (self.qpos[:, 1].abs() > -self.bank.y0 - 0.6)
+        timeout = (self.t >= int(self.ep_s / 0.02)) | out
         done = fell | timeout
         ratio = self.dist / (sp * self.t * 0.02)                       # fracción del recorrido pedido
         info = dict(terms=terms, fell=fell, timeout=timeout & ~fell, ratio=ratio, level=self.level.clone(),

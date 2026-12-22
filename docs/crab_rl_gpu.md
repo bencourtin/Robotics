@@ -104,3 +104,51 @@ Examen con las pinzas chocando con el terreno (6 robots por casilla, 10 niveles)
   entre un 50 y un 85 %. No es comparación directa (la política completa terrenos más difíciles).
 - Se cayó al 87 % por un robot con simulación inestable (NaN): se consultaba el terreno en una
   posición inválida antes de reiniciarlo. Corregido y probado inyectando NaN a propósito.
+
+## Ronda 2: más rango y más dificultad, y un incentivo perverso
+
+`residual2` (config `v2`) amplía la acción, recoge las pinzas, sube la dificultad (nivel 9: zanja 17 cm,
+escalón 16 cm) y endurecía los castigos por brusquedad. Se detuvo a los 24.6 M: caídas del 24 %, el doble
+que la ronda 1 a la misma altura. Recompensa media por paso (niveles 3-8, sin contar caídas):
+
+| | Caminar con ruido de exploración | Caminar sin ruido | Quieto | Caer (una vez) |
+|---|---|---|---|---|
+| `v2` | **-0.47** | +0.76 | +0.31 | -25 |
+| `v2b` | +0.86 | +1.71 | +0.42 | -60 |
+
+PPO optimiza lo que vive **con** el ruido. Si vivir da recompensa negativa, terminar el episodio es un
+premio. Hay que comprobar siempre el orden *caminar > quieto > caer* con el ruido puesto.
+`residual2b` sigue desde ese punto con la recompensa corregida. La suavidad se endurecerá después, en
+una fase aparte y con poco ruido.
+
+### Resultado de `residual2b` (24.6 M heredados + 70 M)
+
+Con choque de pinzas, a 0.10 m/s. 4 robots por casilla (residual1 y clásico del examen normal: 6).
+
+| Examen | Clásico | residual1 | residual2b |
+|---|---|---|---|
+| Normal, tipos conocidos | 64 % | 89 % | **93 %** |
+| Normal, nunca vistos | 46 % | **73 %** | 69 % |
+| Difícil, tipos conocidos | 51 % | 73 % | **86 %** |
+| Difícil, nunca vistos | 30 % | 55 % | 56 % |
+| Potencia en los éxitos (difícil, conocidos) | 6.9 W | 10.5 W | 13.7 W |
+
+- **Subir la dificultad mejoró lo que entrena, no la generalización.** Los tipos nunca vistos quedaron
+  igual (dentro del ruido). Para generalizar hace falta más VARIEDAD de terrenos, no más dureza.
+- Gasta alrededor de un 30 % más que residual1.
+
+Velocidad (examen normal, siempre 2 m de recorrido, sin reentrenar):
+
+| | 0.10 m/s | 0.20 m/s | 0.30 m/s (nunca entrenada) |
+|---|---|---|---|
+| Tipos conocidos | 93 % | 93 % | 79 % |
+| Nunca vistos | 69 % | 71 % | 54 % |
+| Potencia | 13.4 W | 25.2 W | 32.0 W |
+
+## Ronda 3: variedad (`residual3`, config `v3`)
+
+Parte de `residual2b`. 22 columnas de terreno (13 nuevas: rocas, cráteres, baches, terrazas, facetas,
+bloques girados, mesetas, escalera y zanjas variables, rampas combinadas y compuestos al azar), mapa
+**regenerado cada ~6 M de pasos** para que no se pueda memorizar, y velocidades de 0.05 a 0.30 m/s. Los
+cinco tipos del examen siguen fuera, y se evitaron parientes directos (zanjas giradas, vallas finas,
+rejillas). Pregunta a responder: ¿sube el 56 % en los tipos nunca vistos del examen difícil?

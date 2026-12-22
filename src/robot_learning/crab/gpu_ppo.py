@@ -110,6 +110,12 @@ def main():
     pol.norm.update(o)
     print(f"Entrenando '{a.name}': {iters} iteraciones de {N*H:,} pasos | {env.nobs} observaciones, {env.nact} acciones\n", flush=True)
     for it in range(iters):
+        if cfg.get("bank") and it and it % 120 == 0:                # mapa nuevo cada ~6M de pasos
+            env.new_terrain(1 + a.seed + it)
+            env.t[:] = torch.randint(0, 900, (N,), device="cuda")
+            env.dist[:] = env.cmd[:, :2].norm(dim=1) * env.t * 0.02
+            o = env.obs()
+            print("        (terrenos regenerados)", flush=True)
         B = {k: [] for k in ("o", "a", "lp", "mu", "v", "r", "d")}
         terms, ep = {}, dict(n=0, ok=0, fell=0)
         with torch.no_grad():
