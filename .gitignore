@@ -1,0 +1,21 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+.venv-gpu
+
+# Pesado o regenerable: políticas entrenadas, datos de mocap, videos y curvas
+checkpoints/
+data/
+MUJOCO_LOG.TXT
+# De runs/ solo se guardan los scripts de lanzamiento y los resultados de los exámenes
+runs/*
+!runs/*.sh
+!runs/*.json
+!runs/*.txt

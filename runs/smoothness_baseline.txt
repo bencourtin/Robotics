@@ -1,0 +1,30 @@
+terreno                     variante         éxito  act_rate[rad/s]   jerk_rms[m/s³]   jerk_p95[m/s³]    ang_rate[°/s]         vz[cm/s]    impact[×peso]       slip[cm/s]
+irregular 5 cm              A clásico ciego   2/2             1.24           141.63           317.52             5.23             1.39             2.12             0.56
+irregular 5 cm              D + pendientes    2/2             1.73           244.04           646.39             5.53             1.41             3.10             0.66
+irregular 5 cm              E + free gait     2/2             1.68           221.01           578.05             5.64             1.31             2.79             0.66
+
+escalones y zanjas          A clásico ciego   0/2             1.28           369.23           821.22            21.60             5.77             3.13             3.40
+escalones y zanjas          D + pendientes    2/2             1.89           236.49           632.98             6.30             2.27             2.98             0.72
+escalones y zanjas          E + free gait     2/2             1.86           209.34           529.74             6.27             2.14             2.44             0.70
+
+rampa 15°                   A clásico ciego   2/2             1.28           181.20           382.27             6.92             2.13             2.00             0.67
+rampa 15°                   D + pendientes    2/2             1.97           273.14           647.86             9.90             1.97             2.91             1.09
+rampa 15°                   E + free gait     0/2             1.78           248.53           569.86            11.06             2.22             2.76             0.91
+
+rampa 20°                   A clásico ciego   2/2             1.28           206.97           452.09             8.66             2.74             2.02             0.79
+rampa 20°                   D + pendientes    0/2             2.31           415.01           903.09            11.31             2.74             2.89             3.06
+rampa 20°                   E + free gait     0/2             2.10           336.87           724.30             8.62             1.86             2.07             2.31
+
+lateral 15°                 A clásico ciego   2/2             1.23           164.08           369.27             6.80             1.53             2.41             0.72
+lateral 15°                 D + pendientes    2/2             2.18           385.83           894.07            13.25             3.09             3.27             1.75
+lateral 15°                 E + free gait     0/2             1.63           291.85           671.20            10.56             2.36             3.28             0.92
+
+obstáculos (60 % ocultos)   A clásico ciego   2/2             1.29           288.96           622.26            14.87             5.02             2.94             1.91
+obstáculos (60 % ocultos)   D + pendientes    2/2             1.84           283.25           676.31             9.98             2.48             3.11             0.85
+obstáculos (60 % ocultos)   E + free gait     2/2             1.77           234.13           598.13             7.43             1.47             2.53             0.79
+
+mixto                       A clásico ciego   0/2             1.29           364.53           832.25            16.26             4.93             2.92             2.60
+mixto                       D + pendientes    2/2             1.89           250.52           634.12             7.73             2.09             2.98             0.82
+mixto                       E + free gait     0/2             1.62           168.14           396.79             4.16             1.09             2.62             0.39
+
+guardado: runs/smoothness_baseline.json

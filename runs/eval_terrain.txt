@@ -1,0 +1,50 @@
+terreno                     variante            éxito caídas progreso vel m/s incl máx  tibia zanjas   CoT
+irregular 5 cm              A clásico ciego      2/2       0     100%   0.098     2.9°      1    0.0  0.68
+irregular 5 cm              B mapa + nominal     2/2       0     100%   0.098     1.7°      6    0.0  1.35
+irregular 5 cm              C + footholds        2/2       0     100%   0.098     1.7°      6    0.0  1.35
+irregular 5 cm              D + pendientes       2/2       0     100%   0.098     3.3°      3    0.0  1.25
+irregular 5 cm              E + free gait        2/2       0     100%   0.098     2.4°      1    0.0  1.15
+irregular 5 cm              F D + reflejos       1/2       0      90%   0.065     5.2°      6    0.0  2.08
+
+escalones y zanjas          A clásico ciego      0/2       0      26%   0.011     7.5°      3    0.0 17.14
+escalones y zanjas          B mapa + nominal     0/2       2      81%   0.067    23.4°    119  194.0  5.92
+escalones y zanjas          C + footholds        2/2       0     100%   0.093     8.4°     48    0.0  2.38
+escalones y zanjas          D + pendientes       2/2       0     100%   0.094     7.4°     19    0.0  1.48
+escalones y zanjas          E + free gait        2/2       0     100%   0.092     7.5°     21    3.0  1.42
+escalones y zanjas          F D + reflejos       0/2       2      25%   0.057    53.0°     40    0.0  3.70
+
+rampa 15°                   A clásico ciego      2/2       0     100%   0.096     6.1°     15    0.0  0.79
+rampa 15°                   B mapa + nominal     2/2       0     100%   0.095     9.7°     96    0.0  4.09
+rampa 15°                   C + footholds        2/2       0     100%   0.094     7.5°     86    0.0  4.11
+rampa 15°                   D + pendientes       2/2       0     100%   0.091    12.2°     49    0.0  1.72
+rampa 15°                   E + free gait        0/2       0      80%   0.032    14.0°     54    0.0  3.94
+rampa 15°                   F D + reflejos       0/2       2      15%   0.038    53.1°     26    0.0  5.21
+
+rampa 20°                   A clásico ciego      2/2       0     100%   0.091    13.6°     11    0.0  0.87
+rampa 20°                   B mapa + nominal     0/2       2      14%   0.024    52.7°     45    0.0 22.02
+rampa 20°                   C + footholds        0/2       2      16%   0.019    52.7°     80    0.0 34.85
+rampa 20°                   D + pendientes       0/2       0      22%   0.009    15.4°    440    0.0 26.40
+rampa 20°                   E + free gait        0/2       0      21%   0.008    14.9°    308    0.0 22.86
+rampa 20°                   F D + reflejos       0/2       2      14%   0.029    53.1°     40    0.0  7.04
+
+lateral 15°                 A clásico ciego      2/2       0     100%   0.098     5.5°     49    0.0  0.84
+lateral 15°                 B mapa + nominal     0/2       2      47%   0.077    52.9°     30    4.0  7.08
+lateral 15°                 C + footholds        0/2       2      55%   0.074    49.5°     40    8.0  7.28
+lateral 15°                 D + pendientes       2/2       0     100%   0.097    12.0°    177    0.0  1.95
+lateral 15°                 E + free gait        0/2       0      70%   0.028    14.2°    141    0.0  4.10
+lateral 15°                 F D + reflejos       0/2       0      79%   0.031    32.6°    274    0.0  6.12
+
+obstáculos (60 % ocultos)   A clásico ciego      2/2       0     100%   0.058     8.1°     12    0.0  2.44
+obstáculos (60 % ocultos)   B mapa + nominal     2/2       0     100%   0.097     5.9°     20    0.0  1.57
+obstáculos (60 % ocultos)   C + footholds        2/2       0     100%   0.095     8.5°     17    0.0  1.56
+obstáculos (60 % ocultos)   D + pendientes       2/2       0     100%   0.096     8.9°     18    0.0  1.40
+obstáculos (60 % ocultos)   E + free gait        2/2       0     100%   0.094     4.1°     10    0.0  1.27
+obstáculos (60 % ocultos)   F D + reflejos       1/2       0      69%   0.050    11.4°     30    0.0  3.76
+
+mixto                       A clásico ciego      0/2       0      54%   0.022     9.0°     10    0.0  6.69
+mixto                       B mapa + nominal     1/2       0      77%   0.057    23.5°    319   82.0  6.93
+mixto                       C + footholds        2/2       0     100%   0.097    10.4°     66    0.0  2.69
+mixto                       D + pendientes       2/2       0     100%   0.095    11.7°     36    0.0  1.50
+mixto                       E + free gait        0/2       0      51%   0.020    11.9°     33    0.0  4.45
+mixto                       F D + reflejos       0/2       2      30%   0.069    52.8°     18    0.0  2.30
+
