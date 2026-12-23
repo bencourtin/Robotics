@@ -36,6 +36,7 @@ MUJOCO_GL=egl .venv-gpu/bin/python -m robot_learning.crab.compare_video zanjas 6
 
 ## Documentación (`docs/`)
 
+0. `ESTADO.md`: **dónde quedó el proyecto y qué sigue**, y cómo usarlo en un Mac.
 1. `crab_locomocion.md`: modelo físico, cinemática y marchas clásicas.
 2. `crab_terreno.md`: heightmap, elección de apoyos, pendientes, suavidad y paso a GPU.
 3. `crab_rl_gpu.md`: RL residual, exámenes, límites físicos y rondas de entrenamiento.
@@ -47,6 +48,7 @@ MUJOCO_GL=egl .venv-gpu/bin/python -m robot_learning.crab.compare_video zanjas 6
 - `checkpoints/crab/residual3/last.pt`: caminar por terreno difícil (100M pasos).
 - `checkpoints/crab/salto3/parcial.pt`: salto en el sitio (19M pasos, 79 % de éxito). Hacia delante no es confiable.
 
-Son las que usa `brain.py`. Las demás políticas, los videos y las curvas no están en git. Entornos: `requirements-gpu.txt` (cangrejo)
+Son las que usa `brain.py`. `checkpoints/crab/v24a/politica.npz` es el primer intento del v24: no supera a la marcha de
+referencia y está solo para comparar. Las demás políticas, los videos y las curvas no están en git. Entornos: `requirements-gpu.txt` (cangrejo)
 y `requirements-v24.txt` (v24).
 La etapa anterior del repositorio (imitación con un humanoide) está en el commit `5ed07b9`.

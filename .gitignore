@@ -15,7 +15,10 @@ wheels/
 checkpoints/*
 !checkpoints/crab/
 checkpoints/crab/*
-# ...salvo las dos políticas que usa brain.py
+# ...salvo las dos políticas que usa brain.py y la del v24 para comparar
+!checkpoints/crab/v24a/
+checkpoints/crab/v24a/*
+!checkpoints/crab/v24a/politica.npz
 !checkpoints/crab/residual3/
 checkpoints/crab/residual3/*
 !checkpoints/crab/residual3/last.pt
