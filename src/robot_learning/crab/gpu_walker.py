@@ -116,6 +116,7 @@ class BatchWalker:
         self.p_nom, self.foot, self.start = z(6, 3), z(6, 3), z(6, 3)
         self.in_swing, self.touched, self.search = (z(6, dtype=torch.bool) for _ in range(3))
         self.sigma = z(6)
+        self.freeze = z(dtype=torch.bool)       # True: ninguna pata nueva despega (para detenerse)
         self.tilt, self.q_prev, self.fresh = z(2), z(18), z(dtype=torch.bool)
         self.ik_ok = torch.ones(n, 6, dtype=torch.bool, device=dev)
 
@@ -184,7 +185,7 @@ class BatchWalker:
             # Permiso de despegue: los pies que quedarían apoyados deben sostener el CoM con margen.
             sup = ~self.in_swing | self.touched
             sup = sup & (torch.arange(6, device=self.dev) != k)
-            hold = swing & ~self.in_swing[:, k] & (support_margin(com_body[:, :2], self.foot[..., :2], sup) < self.ssm)
+            hold = swing & ~self.in_swing[:, k] & ((support_margin(com_body[:, :2], self.foot[..., :2], sup) < self.ssm) | self.freeze)
             frac = w(hold, 1 - 1e-6, frac)
             self.phi[:, k] = frac
             swing = swing & ~hold

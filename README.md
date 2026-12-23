@@ -23,7 +23,7 @@ MUJOCO_GL=egl .venv-gpu/bin/python -m robot_learning.crab.compare_video zanjas 6
 | Marcha clásica | `gait.py`, `classic.py`, `stability.py` |
 | Terreno con mapa (CPU) | `terrain.py`, `terrain_walker.py`, `foothold.py`, `free_gait.py`, `reflex.py` |
 | RL en GPU | `gpu_walker.py`, `terrain_bank.py`, `gpu_env.py`, `gpu_ppo.py` |
-| Habilidades | `skills.py` (baile), `navigate.py` (entender y rodear), `jump_env.py` (salto), `robots.py` (cuerpos) |
+| Habilidades | `brain.py` (cerebro único), `skills.py` (baile), `navigate.py` (entender y rodear), `jump_env.py` (salto), `robots.py` (cuerpos) |
 | Medir y ver | `gpu_eval.py`, `live_view.py`, `compare_video.py`, `eval_*.py`, `smoothness.py` |
 | Comprobaciones | `check_*.py`, `gpu_bench.py` |
 

@@ -70,7 +70,7 @@ def main():
     K = ROBOTS[cfg.get("robot", "v1")].K
     if cfg.get("env") == "jump":                # saltos: uno por robot, a distancias distintas
         from .jump_env import JumpEnv
-        kinds = [f"salto de {c} cm" for c in (0, 8, 15, 20, 25)]
+        kinds = [f"salto de {c} cm" for c in (0, 2, 4, 6, 8)]
         env = JumpEnv(5, Bank(["plano"] * 5, 0, levels=[0], zrange=(-0.1, 0.1)), cfg=cfg, fixed=(np.zeros(5, int), np.arange(5)), dev="cpu")
         env.goal_fixed = None
     else:
@@ -126,7 +126,7 @@ def main():
                 st["reset"], o = False, env.obs()
             use = st["pol"] and stamp
             if jump:
-                env.goal[:] = torch.tensor([0.0, 0.08, 0.15, 0.20, 0.25])
+                env.goal[:] = torch.tensor([0.0, 0.02, 0.04, 0.06, 0.08])
                 o = env.obs()
             o, _, done, _ = env.step(pol.act(o) if use else torch.zeros(n, env.nact))
             Q = env.qpos.cpu().numpy()
