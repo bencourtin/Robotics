@@ -12,7 +12,16 @@ wheels/
 .venv-v24
 
 # Pesado o regenerable: políticas entrenadas, datos de mocap, videos y curvas
-checkpoints/
+checkpoints/*
+!checkpoints/crab/
+checkpoints/crab/*
+# ...salvo las dos políticas que usa brain.py
+!checkpoints/crab/residual3/
+checkpoints/crab/residual3/*
+!checkpoints/crab/residual3/last.pt
+!checkpoints/crab/salto3/
+checkpoints/crab/salto3/*
+!checkpoints/crab/salto3/parcial.pt
 data/
 MUJOCO_LOG.TXT
 # De runs/ solo se guardan los scripts de lanzamiento y los resultados de los exámenes

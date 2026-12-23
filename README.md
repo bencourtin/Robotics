@@ -3,6 +3,12 @@
 Robot de 6 patas y 2 pinzas en MuJoCo. Un controlador clásico determinista camina, y una política de RL
 entrenada en GPU lo **corrige** para cruzar terreno difícil.
 
+![Clásico y política en el mismo terreno](docs/cangrejo.gif)
+
+*Mismo terreno y misma salida, a 2.5x: a la izquierda el clásico se atasca a los 0.57 m; a la derecha la política
+`residual3` completa los 2 m pedidos. Es un ejemplo elegido: los resultados del examen completo están en
+[`docs/crab_rl_gpu.md`](docs/crab_rl_gpu.md).*
+
 ## Empezar
 
 ```bash
@@ -36,6 +42,11 @@ MUJOCO_GL=egl .venv-gpu/bin/python -m robot_learning.crab.compare_video zanjas 6
 4. `crab_habilidades.md`: baile, giros, saltos y navegación entre obstáculos.
 5. `crab_v24.md`: hexápodo v24, entrenamiento y resistencia a empujes.
 
-Las políticas (`checkpoints/`), los videos y las curvas no están en git. Entornos: `requirements-gpu.txt` (cangrejo)
+## Políticas incluidas
+
+- `checkpoints/crab/residual3/last.pt`: caminar por terreno difícil (100M pasos).
+- `checkpoints/crab/salto3/parcial.pt`: salto en el sitio (19M pasos, 79 % de éxito). Hacia delante no es confiable.
+
+Son las que usa `brain.py`. Las demás políticas, los videos y las curvas no están en git. Entornos: `requirements-gpu.txt` (cangrejo)
 y `requirements-v24.txt` (v24).
 La etapa anterior del repositorio (imitación con un humanoide) está en el commit `5ed07b9`.
