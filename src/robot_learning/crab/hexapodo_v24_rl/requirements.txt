@@ -1,0 +1,6 @@
+# Versiones con las que se probó (en CPU)
+jax[cuda12]==0.12.2
+mujoco==4.2.0
+mujoco-mjx==4.2.0
+brax==0.14.2
+numpy

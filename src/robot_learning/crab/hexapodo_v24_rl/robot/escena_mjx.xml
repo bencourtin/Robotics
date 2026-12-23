@@ -1,0 +1,6 @@
+<mujoco model="escena">
+  <include file="hexapodo_mjx.xml"/>
+  <visual><headlight diffuse="0.6 0.6 0.6" ambient="0.3 0.3 0.3" specular="0 0 0"/><global offwidth="1280" offheight="960"/></visual>
+  <asset><texture name="grid" type="2d" builtin="checker" rgb1=".75 .77 .8" rgb2=".68 .7 .74" width="300" height="300"/><material name="grid" texture="grid" texrepeat="10 10" texuniform="true"/></asset>
+  <worldbody><geom name="floor" type="plane" size="0 0 .05" material="grid" contype="1" conaffinity="1" friction="0.8"/></worldbody>
+</mujoco>

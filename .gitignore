@@ -9,6 +9,7 @@ wheels/
 # Virtual environments
 .venv
 .venv-gpu
+.venv-v24
 
 # Pesado o regenerable: políticas entrenadas, datos de mocap, videos y curvas
 checkpoints/

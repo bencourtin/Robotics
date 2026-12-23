@@ -1,0 +1,288 @@
+{
+ "version": "v24",
+ "unidades": "m, kg, s, rad salvo que se diga",
+ "estimados": {
+  "masa_total_kg": 4.198,
+  "cables_y_tornillos_kg": 0.24,
+  "armature": 0.028,
+  "frictionloss": 0.05,
+  "damping": 0.62,
+  "kp": {
+   "sts3215": 40,
+   "sts3250": 60
+  },
+  "friccion_pie": 0.8,
+  "latencia_s": [
+   0.01,
+   0.04
+  ],
+  "juego_mecanico_deg": 0.5
+ },
+ "limites_de_torque_Nm": {
+  "sts3215": {
+   "maximo": 2.94,
+   "sostenido": 0.98
+  },
+  "sts3250": {
+   "maximo": 2.45,
+   "sostenido": 1.57
+  }
+ },
+ "velocidad_sin_carga_rad_s": {
+  "sts3215": 4.71,
+  "sts3250_al_50": 3.93
+ },
+ "aleatorizar_sugerido": {
+  "masa_torso": [
+   0.95,
+   1.15
+  ],
+  "com_torso_m": 0.01,
+  "kp": [
+   0.7,
+   1.3
+  ],
+  "damping": [
+   0.7,
+   1.4
+  ],
+  "frictionloss": [
+   0.5,
+   3.0
+  ],
+  "armature": [
+   0.6,
+   1.5
+  ],
+  "friccion_piso": [
+   0.4,
+   1.1
+  ],
+  "latencia_s": [
+   0.01,
+   0.04
+  ],
+  "error_cero_articular_deg": 2.0
+ },
+ "articulaciones": {
+  "FL_coxa": {
+   "joint": "FL_yaw",
+   "min_deg": -18,
+   "max_deg": 18,
+   "stand_deg": 0,
+   "servo": "sts3215",
+   "link": "FL_coxa",
+   "link_mass_kg": 0.0302,
+   "walk_deg": 0
+  },
+  "FL_femur": {
+   "joint": "FL_femur",
+   "min_deg": -40,
+   "max_deg": 60,
+   "stand_deg": 28,
+   "servo": "sts3250",
+   "link": "FL_femur",
+   "link_mass_kg": 0.1293,
+   "walk_deg": 20
+  },
+  "FL_tibia": {
+   "joint": "FL_knee",
+   "min_deg": -120,
+   "max_deg": -68,
+   "stand_deg": -94.63,
+   "servo": "sts3215",
+   "link": "FL_tibia",
+   "link_mass_kg": 0.1836,
+   "walk_deg": -113
+  },
+  "ML_coxa": {
+   "joint": "ML_yaw",
+   "min_deg": -18,
+   "max_deg": 18,
+   "stand_deg": 0,
+   "servo": "sts3215",
+   "link": "ML_coxa",
+   "link_mass_kg": 0.0302,
+   "walk_deg": 0
+  },
+  "ML_femur": {
+   "joint": "ML_femur",
+   "min_deg": -40,
+   "max_deg": 60,
+   "stand_deg": 28,
+   "servo": "sts3250",
+   "link": "ML_femur",
+   "link_mass_kg": 0.1293,
+   "walk_deg": 20
+  },
+  "ML_tibia": {
+   "joint": "ML_knee",
+   "min_deg": -120,
+   "max_deg": -68,
+   "stand_deg": -94.63,
+   "servo": "sts3215",
+   "link": "ML_tibia",
+   "link_mass_kg": 0.1836,
+   "walk_deg": -113
+  },
+  "RL_coxa": {
+   "joint": "RL_yaw",
+   "min_deg": -18,
+   "max_deg": 18,
+   "stand_deg": 0,
+   "servo": "sts3215",
+   "link": "RL_coxa",
+   "link_mass_kg": 0.0302,
+   "walk_deg": 0
+  },
+  "RL_femur": {
+   "joint": "RL_femur",
+   "min_deg": -40,
+   "max_deg": 60,
+   "stand_deg": 28,
+   "servo": "sts3250",
+   "link": "RL_femur",
+   "link_mass_kg": 0.1293,
+   "walk_deg": 20
+  },
+  "RL_tibia": {
+   "joint": "RL_knee",
+   "min_deg": -120,
+   "max_deg": -68,
+   "stand_deg": -94.63,
+   "servo": "sts3215",
+   "link": "RL_tibia",
+   "link_mass_kg": 0.1836,
+   "walk_deg": -113
+  },
+  "FR_coxa": {
+   "joint": "FR_yaw",
+   "min_deg": -18,
+   "max_deg": 18,
+   "stand_deg": 0,
+   "servo": "sts3215",
+   "link": "FR_coxa",
+   "link_mass_kg": 0.0302,
+   "walk_deg": 0
+  },
+  "FR_femur": {
+   "joint": "FR_femur",
+   "min_deg": -40,
+   "max_deg": 60,
+   "stand_deg": 28,
+   "servo": "sts3250",
+   "link": "FR_femur",
+   "link_mass_kg": 0.1293,
+   "walk_deg": 20
+  },
+  "FR_tibia": {
+   "joint": "FR_knee",
+   "min_deg": -120,
+   "max_deg": -68,
+   "stand_deg": -94.63,
+   "servo": "sts3215",
+   "link": "FR_tibia",
+   "link_mass_kg": 0.1836,
+   "walk_deg": -113
+  },
+  "MR_coxa": {
+   "joint": "MR_yaw",
+   "min_deg": -18,
+   "max_deg": 18,
+   "stand_deg": 0,
+   "servo": "sts3215",
+   "link": "MR_coxa",
+   "link_mass_kg": 0.0302,
+   "walk_deg": 0
+  },
+  "MR_femur": {
+   "joint": "MR_femur",
+   "min_deg": -40,
+   "max_deg": 60,
+   "stand_deg": 28,
+   "servo": "sts3250",
+   "link": "MR_femur",
+   "link_mass_kg": 0.1293,
+   "walk_deg": 20
+  },
+  "MR_tibia": {
+   "joint": "MR_knee",
+   "min_deg": -120,
+   "max_deg": -68,
+   "stand_deg": -94.63,
+   "servo": "sts3215",
+   "link": "MR_tibia",
+   "link_mass_kg": 0.1836,
+   "walk_deg": -113
+  },
+  "RR_coxa": {
+   "joint": "RR_yaw",
+   "min_deg": -18,
+   "max_deg": 18,
+   "stand_deg": 0,
+   "servo": "sts3215",
+   "link": "RR_coxa",
+   "link_mass_kg": 0.0302,
+   "walk_deg": 0
+  },
+  "RR_femur": {
+   "joint": "RR_femur",
+   "min_deg": -40,
+   "max_deg": 60,
+   "stand_deg": 28,
+   "servo": "sts3250",
+   "link": "RR_femur",
+   "link_mass_kg": 0.1293,
+   "walk_deg": 20
+  },
+  "RR_tibia": {
+   "joint": "RR_knee",
+   "min_deg": -120,
+   "max_deg": -68,
+   "stand_deg": -94.63,
+   "servo": "sts3215",
+   "link": "RR_tibia",
+   "link_mass_kg": 0.1836,
+   "walk_deg": -113
+  }
+ },
+ "geometria_mm": {
+  "cadera_a_femur": 42,
+  "femur": 72,
+  "rodilla_a_centro_del_pie": 172.81,
+  "desvio_del_pie_deg": 0.5085,
+  "radio_del_pie": 14,
+  "caderas_frente_x": {
+   "FL": [
+    46,
+    63,
+    49.99
+   ],
+   "ML": [
+    -4,
+    74,
+    90
+   ],
+   "RL": [
+    -54,
+    63,
+    132
+   ]
+  },
+  "nota": "x, y y rumbo (deg) desde +X; el lado derecho es el espejo en y"
+ },
+ "posturas_deg": {
+  "stand": {
+   "yaw": 0,
+   "femur": 28,
+   "knee": -94.63,
+   "altura_torso_mm": 138.2
+  },
+  "walk": {
+   "yaw": 0,
+   "femur": 20,
+   "knee": -113,
+   "altura_torso_mm": 162.0
+  }
+ }
+}

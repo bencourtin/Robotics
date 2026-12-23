@@ -1,0 +1,6 @@
+# Entorno del hexápodo v24 (.venv-v24): JAX/MJX para la física + PyTorch para nuestro PPO.
+#   uv venv .venv-v24 --python 3.12 && VIRTUAL_ENV=.venv-v24 uv pip install -r requirements-v24.txt
+# Va aparte de .venv-gpu porque necesita otra versión de MuJoCo (4.2 en vez de 3.13).
+-r src/robot_learning/crab/hexapodo_v24_rl/requirements.txt
+torch==2.14.0
+tensorboard==2.22.0

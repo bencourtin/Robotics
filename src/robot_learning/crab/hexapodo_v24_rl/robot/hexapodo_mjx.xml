@@ -1,0 +1,154 @@
+<!-- Hexapodo cangrejo, v24 (18 articulaciones, sin brazos). Frente = +X, izquierda = +Y, Z arriba. SI. Ver README.md: los valores marcados ESTIMADO no se han medido. -->
+<mujoco model="hexapodo_v24_mjx">
+  <compiler angle="radian" autolimits="true"/>
+  <option timestep="0.004" integrator="implicitfast" iterations="10" ls_iterations="10"/>
+  <default>
+    <default class="hexapodo">
+      <!-- ESTIMADO: armature, frictionloss y kp. damping = torque de bloqueo / velocidad en vacio -->
+      <default class="sts3215"><joint armature="0.028" damping="0.62" frictionloss="0.05"/><position kp="40" forcerange="-2.94 2.94"/></default>
+      <!-- limitado al 50 % por el convertidor de 12 V -->
+      <default class="sts3250"><joint armature="0.028" damping="0.62" frictionloss="0.05"/><position kp="60" forcerange="-2.45 2.45"/></default>
+      <!-- solo chocan con el piso (contype 1, conaffinity 0) -->
+      <default class="col"><geom group="3" contype="1" conaffinity="0" condim="3" friction="0.6" mass="0" rgba="0.2 0.6 0.9 0.4"/></default>
+      <default class="foot"><geom type="sphere" size="0.014" group="3" contype="1" conaffinity="0" condim="3" friction="0.8" priority="1" mass="0" rgba="0.9 0.4 0.1 1"/></default>
+      <default class="vis"><geom type="mesh" group="2" contype="0" conaffinity="0" mass="0"/></default>
+    </default>
+  </default>
+  <worldbody>
+    <body name="torso" pos="0 0 0.13820" childclass="hexapodo">
+      <freejoint name="root"/>
+      <inertial pos="0.00127662 -7.62777e-05 0.0268818" mass="2.13968" fullinertia="0.00625806 0.00901793 0.00994767 -1.51764e-05 -7.9055e-05 1.01526e-05"/>
+      <geom name="belly" class="col" type="box" pos="-0.002 0 0.0" size="0.12 0.08 0.0265"/>
+      <site name="imu" pos="-0.01 0 0.0246" size="0.005"/>
+      <camera name="front" pos="0.126 0 0.035" xyaxes="0 -1 0 0 0 1" fovy="60"/>
+      <light name="top" pos="0 0 1.5" dir="0 0 -1" mode="trackcom" diffuse="0.35 0.35 0.35"/>
+      <body name="FL_coxa" pos="0.046 0.063 0" quat="0.906345 0 0 0.422539">
+        <joint name="FL_yaw" class="sts3215" axis="0 0 1" range="-0.31416 0.31416"/>
+        <inertial pos="0.0215603 -3.14605e-07 -4.69529e-05" mass="0.03017" fullinertia="1.75379e-05 1.64092e-05 1.5274e-05 0 -3.05417e-08 0"/>
+        <body name="FL_femur" pos="0.042 0 0">
+          <joint name="FL_femur" class="sts3250" axis="0 -1 0" range="-0.69813 1.04720"/>
+          <inertial pos="0.023134 -1.0645e-06 0.000773301" mass="0.12930" fullinertia="3.54384e-05 7.66299e-05 9.01275e-05 0 -1.4532e-06 0"/>
+          <body name="FL_tibia" pos="0.072 0 0">
+            <joint name="FL_knee" class="sts3215" axis="0 -1 0" range="-2.09440 -1.18682"/>
+            <inertial pos="0.0518119 -2.06859e-06 0.0115704" mass="0.18364" fullinertia="5.56653e-05 0.000476986 0.000471079 1.97603e-09 -3.2608e-05 0"/>
+            <geom class="col" type="capsule" fromto="0 0 0 0.0800777 0 0.0340083" size="0.02"/>
+            <geom class="col" type="capsule" fromto="0.0800777 0 0.0340083 0.155887 0 0.00776071" size="0.012"/>
+            <geom name="FL_foot" class="foot" pos="0.172805 0 0.00153374"/>
+            <site name="FL_foot" pos="0.172805 0 0.00153374" size="0.0145"/>
+          </body>
+        </body>
+      </body>
+      <body name="ML_coxa" pos="-0.004 0.074 0" quat="0.707107 0 0 0.707107">
+        <joint name="ML_yaw" class="sts3215" axis="0 0 1" range="-0.31416 0.31416"/>
+        <inertial pos="0.0215604 -1.21318e-09 -4.69529e-05" mass="0.03017" fullinertia="1.7538e-05 1.64093e-05 1.5274e-05 0 -3.05418e-08 0"/>
+        <body name="ML_femur" pos="0.042 0 0">
+          <joint name="ML_femur" class="sts3250" axis="0 -1 0" range="-0.69813 1.04720"/>
+          <inertial pos="0.023134 0 0.000773304" mass="0.12930" fullinertia="3.54383e-05 7.66303e-05 9.01273e-05 0 -1.45303e-06 0"/>
+          <body name="ML_tibia" pos="0.072 0 0">
+            <joint name="ML_knee" class="sts3215" axis="0 -1 0" range="-2.09440 -1.18682"/>
+            <inertial pos="0.051812 0 0.0115705" mass="0.18364" fullinertia="5.56655e-05 0.000476989 0.000471081 0 -3.26082e-05 0"/>
+            <geom class="col" type="capsule" fromto="0 0 0 0.0800777 0 0.0340083" size="0.02"/>
+            <geom class="col" type="capsule" fromto="0.0800777 0 0.0340083 0.155887 0 0.00776071" size="0.012"/>
+            <geom name="ML_foot" class="foot" pos="0.172805 0 0.00153374"/>
+            <site name="ML_foot" pos="0.172805 0 0.00153374" size="0.0145"/>
+          </body>
+        </body>
+      </body>
+      <body name="RL_coxa" pos="-0.054 0.063 0" quat="0.406737 0 0 0.913545">
+        <joint name="RL_yaw" class="sts3215" axis="0 0 1" range="-0.31416 0.31416"/>
+        <inertial pos="0.0215603 5.86873e-08 -4.69529e-05" mass="0.03017" fullinertia="1.75379e-05 1.64092e-05 1.5274e-05 0 -3.05416e-08 0"/>
+        <body name="RL_femur" pos="0.042 0 0">
+          <joint name="RL_femur" class="sts3250" axis="0 -1 0" range="-0.69813 1.04720"/>
+          <inertial pos="0.023134 6.87812e-09 0.000773295" mass="0.12930" fullinertia="3.54384e-05 7.66299e-05 9.01276e-05 0 -1.45338e-06 0"/>
+          <body name="RL_tibia" pos="0.072 0 0">
+            <joint name="RL_knee" class="sts3215" axis="0 -1 0" range="-2.09440 -1.18682"/>
+            <inertial pos="0.0518119 3.10923e-07 0.0115704" mass="0.18364" fullinertia="5.56653e-05 0.000476986 0.000471079 -1.64818e-09 -3.26078e-05 0"/>
+            <geom class="col" type="capsule" fromto="0 0 0 0.0800777 0 0.0340083" size="0.02"/>
+            <geom class="col" type="capsule" fromto="0.0800777 0 0.0340083 0.155887 0 0.00776071" size="0.012"/>
+            <geom name="RL_foot" class="foot" pos="0.172805 0 0.00153374"/>
+            <site name="RL_foot" pos="0.172805 0 0.00153374" size="0.0145"/>
+          </body>
+        </body>
+      </body>
+      <body name="FR_coxa" pos="0.046 -0.063 0" quat="0.906345 0 0 -0.422539">
+        <joint name="FR_yaw" class="sts3215" axis="0 0 1" range="-0.31416 0.31416"/>
+        <inertial pos="0.0215603 3.12179e-07 -4.69529e-05" mass="0.03017" fullinertia="1.75379e-05 1.64092e-05 1.5274e-05 0 -3.05417e-08 0"/>
+        <body name="FR_femur" pos="0.042 0 0">
+          <joint name="FR_femur" class="sts3250" axis="0 -1 0" range="-0.69813 1.04720"/>
+          <inertial pos="0.023134 1.06599e-06 0.000773301" mass="0.12930" fullinertia="3.54384e-05 7.66299e-05 9.01275e-05 0 -1.4532e-06 0"/>
+          <body name="FR_tibia" pos="0.072 0 0">
+            <joint name="FR_knee" class="sts3215" axis="0 -1 0" range="-2.09440 -1.18682"/>
+            <inertial pos="0.0518119 2.06815e-06 0.0115704" mass="0.18364" fullinertia="5.56653e-05 0.000476986 0.000471079 -1.96807e-09 -3.2608e-05 0"/>
+            <geom class="col" type="capsule" fromto="0 0 0 0.0800777 0 0.0340083" size="0.02"/>
+            <geom class="col" type="capsule" fromto="0.0800777 0 0.0340083 0.155887 0 0.00776071" size="0.012"/>
+            <geom name="FR_foot" class="foot" pos="0.172805 0 0.00153374"/>
+            <site name="FR_foot" pos="0.172805 0 0.00153374" size="0.0145"/>
+          </body>
+        </body>
+      </body>
+      <body name="MR_coxa" pos="-0.004 -0.074 0" quat="0.707107 0 0 -0.707107">
+        <joint name="MR_yaw" class="sts3215" axis="0 0 1" range="-0.31416 0.31416"/>
+        <inertial pos="0.0215604 -1.21318e-09 -4.69529e-05" mass="0.03017" fullinertia="1.7538e-05 1.64093e-05 1.5274e-05 0 -3.05418e-08 0"/>
+        <body name="MR_femur" pos="0.042 0 0">
+          <joint name="MR_femur" class="sts3250" axis="0 -1 0" range="-0.69813 1.04720"/>
+          <inertial pos="0.023134 0 0.000773304" mass="0.12930" fullinertia="3.54383e-05 7.66303e-05 9.01273e-05 0 -1.45303e-06 0"/>
+          <body name="MR_tibia" pos="0.072 0 0">
+            <joint name="MR_knee" class="sts3215" axis="0 -1 0" range="-2.09440 -1.18682"/>
+            <inertial pos="0.051812 0 0.0115705" mass="0.18364" fullinertia="5.56655e-05 0.000476989 0.000471081 0 -3.26082e-05 0"/>
+            <geom class="col" type="capsule" fromto="0 0 0 0.0800777 0 0.0340083" size="0.02"/>
+            <geom class="col" type="capsule" fromto="0.0800777 0 0.0340083 0.155887 0 0.00776071" size="0.012"/>
+            <geom name="MR_foot" class="foot" pos="0.172805 0 0.00153374"/>
+            <site name="MR_foot" pos="0.172805 0 0.00153374" size="0.0145"/>
+          </body>
+        </body>
+      </body>
+      <body name="RR_coxa" pos="-0.054 -0.063 0" quat="0.406737 0 0 -0.913545">
+        <joint name="RR_yaw" class="sts3215" axis="0 0 1" range="-0.31416 0.31416"/>
+        <inertial pos="0.0215603 -6.11136e-08 -4.69529e-05" mass="0.03017" fullinertia="1.75379e-05 1.64092e-05 1.5274e-05 0 -3.05416e-08 0"/>
+        <body name="RR_femur" pos="0.042 0 0">
+          <joint name="RR_femur" class="sts3250" axis="0 -1 0" range="-0.69813 1.04720"/>
+          <inertial pos="0.023134 -5.38838e-09 0.000773295" mass="0.12930" fullinertia="3.54384e-05 7.66299e-05 9.01276e-05 0 -1.45338e-06 0"/>
+          <body name="RR_tibia" pos="0.072 0 0">
+            <joint name="RR_knee" class="sts3215" axis="0 -1 0" range="-2.09440 -1.18682"/>
+            <inertial pos="0.0518119 -3.1136e-07 0.0115704" mass="0.18364" fullinertia="5.56653e-05 0.000476986 0.000471079 1.65614e-09 -3.26078e-05 0"/>
+            <geom class="col" type="capsule" fromto="0 0 0 0.0800777 0 0.0340083" size="0.02"/>
+            <geom class="col" type="capsule" fromto="0.0800777 0 0.0340083 0.155887 0 0.00776071" size="0.012"/>
+            <geom name="RR_foot" class="foot" pos="0.172805 0 0.00153374"/>
+            <site name="RR_foot" pos="0.172805 0 0.00153374" size="0.0145"/>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+  <actuator>
+    <position name="FL_yaw" class="sts3215" joint="FL_yaw" ctrlrange="-0.31416 0.31416"/>
+    <position name="FL_femur" class="sts3250" joint="FL_femur" ctrlrange="-0.69813 1.04720"/>
+    <position name="FL_knee" class="sts3215" joint="FL_knee" ctrlrange="-2.09440 -1.18682"/>
+    <position name="ML_yaw" class="sts3215" joint="ML_yaw" ctrlrange="-0.31416 0.31416"/>
+    <position name="ML_femur" class="sts3250" joint="ML_femur" ctrlrange="-0.69813 1.04720"/>
+    <position name="ML_knee" class="sts3215" joint="ML_knee" ctrlrange="-2.09440 -1.18682"/>
+    <position name="RL_yaw" class="sts3215" joint="RL_yaw" ctrlrange="-0.31416 0.31416"/>
+    <position name="RL_femur" class="sts3250" joint="RL_femur" ctrlrange="-0.69813 1.04720"/>
+    <position name="RL_knee" class="sts3215" joint="RL_knee" ctrlrange="-2.09440 -1.18682"/>
+    <position name="FR_yaw" class="sts3215" joint="FR_yaw" ctrlrange="-0.31416 0.31416"/>
+    <position name="FR_femur" class="sts3250" joint="FR_femur" ctrlrange="-0.69813 1.04720"/>
+    <position name="FR_knee" class="sts3215" joint="FR_knee" ctrlrange="-2.09440 -1.18682"/>
+    <position name="MR_yaw" class="sts3215" joint="MR_yaw" ctrlrange="-0.31416 0.31416"/>
+    <position name="MR_femur" class="sts3250" joint="MR_femur" ctrlrange="-0.69813 1.04720"/>
+    <position name="MR_knee" class="sts3215" joint="MR_knee" ctrlrange="-2.09440 -1.18682"/>
+    <position name="RR_yaw" class="sts3215" joint="RR_yaw" ctrlrange="-0.31416 0.31416"/>
+    <position name="RR_femur" class="sts3250" joint="RR_femur" ctrlrange="-0.69813 1.04720"/>
+    <position name="RR_knee" class="sts3215" joint="RR_knee" ctrlrange="-2.09440 -1.18682"/>
+  </actuator>
+  <sensor>
+    <gyro name="gyro" site="imu"/>
+    <accelerometer name="accel" site="imu"/>
+    <framequat name="orientation" objtype="site" objname="imu"/>
+    <velocimeter name="linvel" site="imu"/>
+    <framezaxis name="upvector" objtype="site" objname="imu"/>
+  </sensor>
+  <keyframe>
+    <key name="stand" qpos="0 0 0.13820 1 0 0 0 0 0.488692 -1.65161 0 0.488692 -1.65161 0 0.488692 -1.65161 0 0.488692 -1.65161 0 0.488692 -1.65161 0 0.488692 -1.65161" ctrl="0 0.488692 -1.65161 0 0.488692 -1.65161 0 0.488692 -1.65161 0 0.488692 -1.65161 0 0.488692 -1.65161 0 0.488692 -1.65161"/>
+    <key name="walk" qpos="0 0 0.16202 1 0 0 0 0 0.349066 -1.97222 0 0.349066 -1.97222 0 0.349066 -1.97222 0 0.349066 -1.97222 0 0.349066 -1.97222 0 0.349066 -1.97222" ctrl="0 0.349066 -1.97222 0 0.349066 -1.97222 0 0.349066 -1.97222 0 0.349066 -1.97222 0 0.349066 -1.97222 0 0.349066 -1.97222"/>
+  </keyframe>
+</mujoco>
